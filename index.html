@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kayko</title>
+<meta name="theme-color" content="#0b3f73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kayko">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#e9edf2}
+body{font-family:'Inter',ui-sans-serif,system-ui,sans-serif;color:#324154;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:none;box-shadow:0 0 0 4px #b3e7fd}
+#app{max-width:480px;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:#f9fafb;overflow:hidden;position:relative}
+@media (min-width:520px){#app{height:min(100dvh,900px);margin-top:max(0px,calc((100dvh - 900px)/2));border-radius:32px;box-shadow:0 20px 24px -4px rgba(16,24,40,.12)}}
+.scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+.top{padding-top:calc(env(safe-area-inset-top) + 16px)}
+.bottom{padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
+.disp{font-family:'Manrope',sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.card{background:#fff;border:1px solid #eaecf0;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.bar{display:flex;align-items:center;gap:8px;padding-left:16px;padding-right:16px;padding-bottom:12px;background:#fff;border-bottom:1px solid #eaecf0}
+.back{width:44px;height:44px;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.btn{width:100%;height:52px;border:0;border-radius:12px;font-size:16px;font-weight:700;color:#fff}
+.btn:disabled{background:#eaecf0!important;color:#667085;cursor:not-allowed}
+.chip{flex:none;height:36px;padding:0 16px;border-radius:9999px;font-size:14px;font-weight:600;border:1px solid #d0d5dd;background:#fff;color:#475467}
+.chip.on{border-color:#09afe1;background:#eefaff;color:#066f90}
+.field{border:1px solid #d0d5dd;border-radius:12px;background:#fff;color:#324154;outline:none;font:inherit}
+</style>
+</head>
+<body>
+<div id="app" aria-live="polite"></div>
+<script>
+const I = {
+  plus: '<path d="M12 5v14M5 12h14"></path>',
+  cart: '<circle cx="9" cy="20" r="1.3"></circle><circle cx="18" cy="20" r="1.3"></circle><path d="M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6"></path>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4 6l1.5 1.5L4 9M4 15l1.5 1.5L4 18"></path>',
+  back: '<path d="M15 18l-6-6 6-6"></path>',
+  bell: '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>',
+  home: '<path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path>',
+  rows: '<path d="M4 6h16M4 12h16M4 18h10"></path>',
+  search: '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"></path>'
+};
+const svg = (p, size = 22, color = '#fff', w = 1.8) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const COL = { sale: ['#079455', '#067647', I.plus], purchase: ['#dc6803', '#b54708', I.cart], expense: ['#d90a89', '#b10870', I.list] };
+
+const catalog = [
+  { id: 'milk', name: 'Milk 1L', price: 1000, stock: 24 },
+  { id: 'rice', name: 'Rice 1kg', price: 1500, stock: 40 },
+  { id: 'sugar', name: 'Sugar 1kg', price: 1600, stock: 18 },
+  { id: 'bread', name: 'Bread loaf', price: 1200, stock: 12 },
+  { id: 'oil', name: 'Cooking oil 1L', price: 3500, stock: 9 },
+  { id: 'soda', name: 'Soda 500ml', price: 600, stock: 48 },
+  { id: 'soap', name: 'Bar soap', price: 800, stock: 30 },
+  { id: 'beans', name: 'Beans 1kg', price: 1300, stock: 22 }
+];
+const seed = () => [
+  { type: 'sale', items: 4, amount: 16200, when: 'Today, 13:18', days: 0 },
+  { type: 'expense', label: 'Transport', amount: 20000, when: 'Today, 10:05', days: 0 },
+  { type: 'purchase', label: 'Stock', amount: 1000, when: 'Today, 08:40', days: 0 },
+  { type: 'sale', items: 1, amount: 20000, when: 'Yesterday, 11:43', days: 1 },
+  { type: 'sale', items: 1, amount: 12000, when: '09 Oct 26, 18:21', days: 59 },
+  { type: 'sale', items: 1, amount: 28000, when: 'Canceled', days: 60, canceled: true },
+  { type: 'sale', items: 1, amount: 50000, when: '17 Sep 26, 09:41', days: 81 }
+];
+
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('kayko-txs')); } catch (e) {}
+const S = { screen: 'home', period: 'today', cart: {}, query: '', method: 'momo', filter: 'all',
+  entryType: 'purchase', entryAmount: '', entryNote: '', entryCat: 'Stock', done: {}, txs: saved || seed() };
+
+function set(patch, rerender = true) { Object.assign(S, patch); if (rerender) render(); }
+function now() { const d = new Date(); return 'Today, ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function addTx(tx) {
+  tx.when = now(); tx.days = 0;
+  S.txs = [tx].concat(S.txs);
+  try { localStorage.setItem('kayko-txs', JSON.stringify(S.txs)); } catch (e) {}
+}
+function cartInfo() {
+  const lines = catalog.filter((p) => S.cart[p.id]).map((p) => ({ ...p, qty: S.cart[p.id], line: p.price * S.cart[p.id] }));
+  return { lines, total: lines.reduce((a, l) => a + l.line, 0), count: lines.reduce((a, l) => a + l.qty, 0) };
+}
+
+function txRow(t) {
+  const [bg, fg, icon] = COL[t.type], c = t.canceled;
+  const title = t.type === 'sale' ? `Sale · ${t.items} ${t.items === 1 ? 'item' : 'items'}` : `${t.type === 'purchase' ? 'Purchase' : 'Expense'} · ${esc(t.label)}`;
+  return `<div class="card" style="display:flex;align-items:center;gap:14px;padding:14px;${c ? 'opacity:.55' : ''}">
+    <span style="flex:none;width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:${c ? '#98a2b3' : bg}">${svg(icon)}</span>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">${title}</span><span style="font-size:13px;color:#667085">${esc(t.when)}</span></div>
+    <span style="flex:none;font-size:15px;font-weight:700;color:${c ? '#667085' : fg};${c ? 'text-decoration:line-through' : ''}">${t.type === 'sale' ? '+' : '−'} RWF ${fmt(t.amount)}</span>
+  </div>`;
+}
+const header = (title, back) => `<div class="bar top"><button class="back" data-go="${back}" aria-label="Back">${svg(I.back, 22, '#324154', 2)}</button><h1 class="disp" style="margin:0;flex:1;font-size:20px;font-weight:700">${title}</h1>${S.screen === 'sale' && cartInfo().count ? '<button data-act="clear" style="border:0;background:none;padding:10px 8px;font-size:14px;font-weight:600;color:#d92d20">Clear</button>' : ''}</div>`;
+const tabs = () => {
+  const tab = (go, icon, label) => `<button data-go="${go}" ${S.screen === go ? 'aria-current="page"' : ''} style="border:0;background:none;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:${S.screen === go ? '#0790bc' : '#667085'}">${svg(icon, 24, 'currentColor')}<span>${label}</span></button>`;
+  return `<nav aria-label="Main" class="bottom" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;padding-top:8px;padding-left:24px;padding-right:24px;background:#fff;border-top:1px solid #eaecf0">
+    ${tab('home', I.home, 'Home')}
+    <button data-go="sale" aria-label="New sale" style="justify-self:center;width:60px;height:60px;margin-bottom:4px;border:0;border-radius:9999px;background:#f90c9c;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 8px -2px rgba(249,12,156,.35)">${svg(I.plus, 28, '#fff', 2.2)}</button>
+    ${tab('tx', I.rows, 'Activity')}
+  </nav>`;
+};
+
+function home() {
+  const max = { today: 0, week: 6, month: 30 }[S.period];
+  const inP = S.txs.filter((t) => !t.canceled && t.days <= max);
+  const sum = (ty) => inP.filter((t) => t.type === ty).reduce((a, t) => a + t.amount, 0);
+  const sales = sum('sale'), pu = sum('purchase'), ex = sum('expense'), net = sales - pu - ex;
+  const periods = [['today', 'Today'], ['week', 'This week'], ['month', 'This month']];
+  const pLabel = periods.find((p) => p[0] === S.period)[1];
+  const action = (go, bg, fg, icon, label) => `<button data-go="${go}" class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px"><span style="width:52px;height:52px;border-radius:14px;background:${bg};display:flex;align-items:center;justify-content:center">${svg(icon, 26)}</span><span style="font-size:14px;font-weight:600;color:${fg}">${label}</span></button>`;
+  const stat = (l, v) => `<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#b3e7fd">${l}</span><span style="font-size:15px;font-weight:700">${v}</span></div>`;
+  return `<div class="scroll top" style="padding-left:20px;padding-right:20px;padding-bottom:24px;display:flex;flex-direction:column;gap:24px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="disp" style="width:48px;height:48px;border-radius:9999px;border:2px solid #09afe1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;background:#fff">K</div>
+      <div style="flex:1;display:flex;flex-direction:column"><span style="font-size:17px;font-weight:600">Hi, Kayko</span><span style="font-size:14px;color:#667085">Demo store</span></div>
+      <button aria-label="Notifications" style="width:44px;height:44px;border-radius:12px;border:1px solid #eaecf0;background:#fff;display:flex;align-items:center;justify-content:center;position:relative">${svg(I.bell, 22, '#324154')}<span style="position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:9999px;background:#f90c9c;border:2px solid #fff"></span></button>
+    </div>
+    <div style="flex:none;background:#0b3f73;border-radius:20px;padding:20px;color:#fff;position:relative;overflow:hidden;box-shadow:0 12px 16px -4px rgba(16,24,40,.12)">
+      <svg width="260" height="260" viewBox="0 0 260 260" fill="none" stroke="#22b7ea" stroke-width="1.5" aria-hidden="true" style="position:absolute;right:-70px;top:-60px;opacity:.35"><circle cx="130" cy="130" r="30"/><circle cx="130" cy="130" r="52"/><circle cx="130" cy="130" r="74"/><circle cx="130" cy="130" r="96"/><circle cx="130" cy="130" r="118"/></svg>
+      <div style="position:relative;display:flex;flex-direction:column;gap:18px">
+        <div role="group" aria-label="Period" style="display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.12);border-radius:9999px;align-self:flex-start">
+          ${periods.map(([id, l]) => `<button data-period="${id}" aria-pressed="${S.period === id}" style="border:0;height:32px;padding:0 14px;border-radius:9999px;font-size:13px;font-weight:600;background:${S.period === id ? '#fff' : 'transparent'};color:${S.period === id ? '#0b3f73' : '#dcf3ff'}">${l}</button>`).join('')}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#b3e7fd">Sales · ${pLabel}</span><span class="disp" style="font-weight:800;font-size:32px;letter-spacing:-.5px">RWF ${fmt(sales)}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)">${stat('Purchases', fmt(pu))}${stat('Expenses', fmt(ex))}${stat('Net', (net < 0 ? '−' : '') + fmt(Math.abs(net)))}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+      ${action('sale', '#079455', '#067647', I.plus, 'New sale')}${action('purchase', '#dc6803', '#b54708', I.cart, 'Purchase')}${action('expense', '#d90a89', '#b10870', I.list, 'Expense')}
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><h1 class="disp" style="margin:0;font-size:18px;font-weight:700">Recent transactions</h1><button data-go="tx" style="border:0;background:none;padding:10px 0;font-size:15px;font-weight:600;color:#0790bc">See all</button></div>
+      ${S.txs.slice(0, 5).map(txRow).join('')}
+    </div>
+  </div>${tabs()}`;
+}
+
+function productRows() {
+  const q = S.query.trim().toLowerCase();
+  const ps = catalog.filter((p) => !q || p.name.toLowerCase().includes(q));
+  if (!ps.length) return `<p style="margin:24px 0;text-align:center;color:#667085;font-size:14px">No products match “${esc(S.query)}”.</p>`;
+  return ps.map((p) => {
+    const qty = S.cart[p.id] || 0;
+    const ctrl = qty
+      ? `<div style="display:flex;align-items:center;gap:4px"><button data-dec="${p.id}" aria-label="Remove one ${p.name}" style="width:36px;height:36px;border-radius:10px;border:1px solid #d0d5dd;background:#fff;font-size:18px;color:#324154">−</button><span style="min-width:24px;text-align:center;font-weight:700">${qty}</span><button data-inc="${p.id}" aria-label="Add one ${p.name}" style="width:36px;height:36px;border-radius:10px;border:0;background:#066f90;font-size:18px;color:#fff">+</button></div>`
+      : `<button data-inc="${p.id}" aria-label="Add one ${p.name}" style="height:36px;padding:0 14px;border-radius:10px;border:1px solid #09afe1;background:#eefaff;color:#066f90;font-size:14px;font-weight:600">Add</button>`;
+    return `<div style="display:flex;align-items:center;gap:12px;padding:12px;background:#fff;border-radius:14px;border:1px solid ${qty ? '#7ed7fb' : '#eaecf0'}">
+      <span class="disp" style="width:44px;height:44px;border-radius:12px;background:#dcf3ff;color:#066f90;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center">${p.name[0]}</span>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600">${p.name}</span><span style="font-size:13px;color:#667085">RWF ${fmt(p.price)} · ${p.stock - qty} in stock</span></div>${ctrl}</div>`;
+  }).join('');
+}
+function sale() {
+  const c = cartInfo();
+  return `${header('New sale', 'home')}
+  <div style="padding:12px 16px;background:#fff"><label for="k-search" class="sr">Search products</label>
+    <div class="field" style="display:flex;align-items:center;gap:8px;height:44px;padding:0 14px">${svg(I.search, 18, '#667085', 2)}<input id="k-search" type="search" placeholder="Search products" value="${esc(S.query)}" style="flex:1;border:0;outline:none;font:inherit;font-size:16px;color:#324154;background:transparent;box-shadow:none"></div></div>
+  <div class="scroll" id="plist" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">${productRows()}</div>
+  <div class="bottom" style="padding-top:12px;padding-left:16px;padding-right:16px;background:#fff;border-top:1px solid #eaecf0;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;justify-content:space-between;font-size:14px;color:#475467"><span>${c.count} item(s)</span><span style="font-weight:700;color:#324154">RWF ${fmt(c.total)}</span></div>
+    <button class="btn" data-go="pay" ${c.count ? '' : 'disabled'} style="background:#066f90">Charge RWF ${fmt(c.total)}</button></div>`;
+}
+function pay() {
+  const c = cartInfo();
+  const methods = [['momo', 'Mobile Money', 'Customer pays by MoMo'], ['cash', 'Cash', 'Record cash received'], ['credit', 'On credit', 'Customer pays later']];
+  return `${header('Payment', 'sale')}
+  <div class="scroll" style="padding:20px 16px;display:flex;flex-direction:column;gap:20px">
+    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+      ${c.lines.map((l) => `<div style="display:flex;justify-content:space-between;font-size:14px"><span style="color:#475467">${l.qty} × ${l.name}</span><span style="font-weight:600">${fmt(l.line)}</span></div>`).join('')}
+      <div style="display:flex;justify-content:space-between;align-items:baseline;padding-top:10px;border-top:1px dashed #d0d5dd"><span style="font-size:15px;font-weight:600">Total</span><span class="disp" style="font-weight:800;font-size:24px">RWF ${fmt(c.total)}</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#475467">Payment method</h2>
+      ${methods.map(([id, l, h]) => { const on = S.method === id; return `<button data-method="${id}" aria-pressed="${on}" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;background:${on ? '#eefaff' : '#fff'};border:${on ? '2px solid #09afe1' : '1px solid #eaecf0'}"><span style="flex:none;width:20px;height:20px;border-radius:9999px;border:${on ? '6px solid #09afe1' : '2px solid #d0d5dd'};background:#fff"></span><span style="flex:1;text-align:left;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:600;color:#324154">${l}</span><span style="font-size:13px;color:#667085">${h}</span></span></button>`; }).join('')}
+    </div>
+  </div>
+  <div class="bottom" style="padding-top:12px;padding-left:16px;padding-right:16px;background:#fff;border-top:1px solid #eaecf0"><button class="btn" data-act="confirm" style="background:#067647">Confirm sale</button></div>`;
+}
+function entry() {
+  const isP = S.entryType === 'purchase';
+  const cats = isP ? ['Stock', 'Packaging', 'Equipment', 'Other'] : ['Transport', 'Rent', 'Salaries', 'Utilities', 'Other'];
+  const ok = (parseInt(S.entryAmount, 10) || 0) > 0;
+  return `${header(isP ? 'Record purchase' : 'Record expense', 'home')}
+  <div class="scroll" style="padding:24px 16px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;flex-direction:column;gap:6px"><label for="k-amount" style="font-size:14px;font-weight:600;color:#475467">Amount (RWF)</label>
+      <input id="k-amount" class="field disp" type="number" inputmode="numeric" min="0" placeholder="0" value="${esc(S.entryAmount)}" style="height:64px;padding:0 16px;font-family:'Manrope',sans-serif;font-size:28px;font-weight:800"></div>
+    <div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:600;color:#475467">Category</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${cats.map((c) => `<button class="chip ${S.entryCat === c ? 'on' : ''}" data-cat="${c}" aria-pressed="${S.entryCat === c}">${c}</button>`).join('')}</div></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><label for="k-note" style="font-size:14px;font-weight:600;color:#475467">Note (optional)</label>
+      <input id="k-note" class="field" type="text" placeholder="e.g. Supplier name" value="${esc(S.entryNote)}" style="height:48px;padding:0 14px;font-size:16px"></div>
+  </div>
+  <div class="bottom" style="padding-top:12px;padding-left:16px;padding-right:16px;background:#fff;border-top:1px solid #eaecf0"><button class="btn" id="k-save" data-act="save" ${ok ? '' : 'disabled'} style="background:${isP ? '#b54708' : '#d90a89'}">Save ${isP ? 'purchase' : 'expense'}</button></div>`;
+}
+function done() {
+  return `<div class="top bottom" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding-left:24px;padding-right:24px;text-align:center;background:#fff">
+    <span style="width:88px;height:88px;border-radius:9999px;background:#dcfae6;display:flex;align-items:center;justify-content:center">${svg(I.check, 44, '#079455', 2.4)}</span>
+    <h1 class="disp" style="margin:0;font-size:24px;font-weight:800">${esc(S.done.title)}</h1>
+    <p style="margin:0;font-size:15px;color:#475467;line-height:1.5">${esc(S.done.text)}</p>
+    <div style="display:flex;flex-direction:column;gap:10px;width:100%;margin-top:16px">
+      <button class="btn" data-go="sale" style="background:#066f90">New sale</button>
+      <button class="btn" data-go="home" style="background:#fff;color:#324154;border:1px solid #d0d5dd;font-weight:600">Back to home</button>
+    </div></div>`;
+}
+function tx() {
+  const filters = [['all', 'All'], ['sale', 'Sales'], ['purchase', 'Purchases'], ['expense', 'Expenses']];
+  const list = S.txs.filter((t) => S.filter === 'all' || t.type === S.filter);
+  return `<div class="top" style="padding-left:20px;padding-right:20px;padding-bottom:12px;background:#fff;display:flex;flex-direction:column;gap:14px;border-bottom:1px solid #eaecf0">
+    <h1 class="disp" style="margin:0;font-size:24px;font-weight:800">Activity</h1>
+    <div role="group" aria-label="Filter" style="display:flex;gap:8px;overflow-x:auto">${filters.map(([id, l]) => `<button class="chip ${S.filter === id ? 'on' : ''}" data-filter="${id}" aria-pressed="${S.filter === id}">${l}</button>`).join('')}</div></div>
+  <div class="scroll" style="padding:16px 20px;display:flex;flex-direction:column;gap:10px">${list.map(txRow).join('') || '<p style="text-align:center;color:#667085;font-size:14px">Nothing here yet.</p>'}
+    <button data-act="reset" style="margin-top:8px;border:0;background:none;padding:12px;font-size:13px;color:#667085;text-decoration:underline">Reset demo data</button></div>${tabs()}`;
+}
+
+const app = document.getElementById('app');
+function render() {
+  app.innerHTML = ({ home, sale, pay, entry, done, tx }[S.screen])();
+}
+
+app.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.go === 'purchase' || d.go === 'expense') return set({ screen: 'entry', entryType: d.go, entryAmount: '', entryNote: '', entryCat: d.go === 'purchase' ? 'Stock' : 'Transport' });
+  if (d.go === 'sale') return set({ screen: 'sale', query: '' });
+  if (d.go === 'pay' && !cartInfo().count) return;
+  if (d.go) { set({ screen: d.go }); app.querySelector('.scroll') && (app.querySelector('.scroll').scrollTop = 0); return; }
+  if (d.period) return set({ period: d.period });
+  if (d.method) return set({ method: d.method });
+  if (d.filter) return set({ filter: d.filter });
+  if (d.cat) return set({ entryCat: d.cat });
+  if (d.inc || d.dec) {
+    const id = d.inc || d.dec, cart = { ...S.cart };
+    cart[id] = Math.max(0, (cart[id] || 0) + (d.inc ? 1 : -1));
+    if (!cart[id]) delete cart[id];
+    const keep = document.getElementById('plist').scrollTop;
+    set({ cart });
+    document.getElementById('plist').scrollTop = keep;
+    return;
+  }
+  if (d.act === 'clear') return set({ cart: {} });
+  if (d.act === 'confirm') {
+    const c = cartInfo(), label = { momo: 'Mobile Money', cash: 'cash', credit: 'credit' }[S.method];
+    addTx({ type: 'sale', items: c.count, amount: c.total });
+    return set({ cart: {}, screen: 'done', done: { title: 'Sale recorded', text: `RWF ${fmt(c.total)} for ${c.count} item(s), paid by ${label}.` } });
+  }
+  if (d.act === 'save') {
+    const amt = parseInt(S.entryAmount, 10) || 0;
+    if (amt <= 0) return;
+    const isP = S.entryType === 'purchase';
+    addTx({ type: S.entryType, label: S.entryCat, amount: amt });
+    return set({ screen: 'done', done: { title: (isP ? 'Purchase' : 'Expense') + ' saved', text: `RWF ${fmt(amt)} under ${S.entryCat}${S.entryNote ? ' (' + S.entryNote + ')' : ''}.` } });
+  }
+  if (d.act === 'reset') { try { localStorage.removeItem('kayko-txs'); } catch (e) {} return set({ txs: seed() }); }
+});
+app.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.id === 'k-search') { S.query = t.value; document.getElementById('plist').innerHTML = productRows(); }
+  if (t.id === 'k-amount') { S.entryAmount = t.value; document.getElementById('k-save').disabled = !((parseInt(t.value, 10) || 0) > 0); }
+  if (t.id === 'k-note') S.entryNote = t.value;
+});
+render();
+</script>
+</body>
+</html>
