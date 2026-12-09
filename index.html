@@ -145,8 +145,8 @@ function home() {
         <div role="group" aria-label="Period" style="display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.12);border-radius:9999px;align-self:flex-start">
           ${periods.map(([id, l]) => `<button data-period="${id}" aria-pressed="${S.period === id}" style="border:0;height:32px;padding:0 14px;border-radius:9999px;font-size:13px;font-weight:600;background:${S.period === id ? '#fff' : 'transparent'};color:${S.period === id ? '#0b3f73' : '#dcf3ff'}">${l}</button>`).join('')}
         </div>
-        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#b3e7fd">Sales · ${pLabel}</span><span class="disp" style="font-weight:800;font-size:32px;letter-spacing:-.5px">RWF ${fmt(sales)}</span></div>
-        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)">${stat('Purchases', fmt(pu))}${stat('Expenses', fmt(ex))}${stat('Net', (net < 0 ? '−' : '') + fmt(Math.abs(net)))}</div>
+        <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;color:#b3e7fd">Net balance · ${pLabel}</span><span class="disp" style="font-weight:800;font-size:32px;letter-spacing:-.5px">${net < 0 ? '−' : ''}RWF ${fmt(Math.abs(net))}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:14px;border-top:1px solid rgba(255,255,255,.18)">${stat('Sales', fmt(sales))}${stat('Purchases', fmt(pu))}${stat('Expenses', fmt(ex))}</div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
